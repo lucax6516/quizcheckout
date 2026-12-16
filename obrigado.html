@@ -11,7 +11,8 @@ function gtag(){window.dataLayer.push(arguments)}
 (function(){
   const u=new URL(location.href);
   const id=u.searchParams.get('transaction_id');
-
+  const state=(u.searchParams.get('payment_status')||u.searchParams.get('status')||'').trim().toLowerCase();
+  const isTest=u.searchParams.get('diagnostico')==='teste';
   // Diagnóstico temporário. Não envia valores de parâmetros nem a URL.
   try {
     const describe=params=>{
@@ -46,39 +47,30 @@ function gtag(){window.dataLayer.push(arguments)}
     u.hash='';
     history.replaceState(history.state,'',u.href);
   }
-  window.dataLayer.push({'gtm.start':Date.now(),event:'gtm.js'});
-  const t=document.createElement('script');
-  t.async=true;
-  t.src='https://www.googletagmanager.com/gtm.js?id=GTM-K3B332KW';
-  document.head.appendChild(t);
+  // Somente para o retorno exclusivo de pagamentos aprovados da oferta de R$ 29,90.
+  gtag('js',new Date());
+  gtag('config','AW-18266938659');
 
-  if(!id || !/^[A-Za-z0-9_-]{4,64}$/.test(id) || location.protocol!=='https:')return;
-  async function verify(){
-    for(const delay of [0,1500,3000,6000,12000,20000,30000]){
-      if(delay)await new Promise(done=>setTimeout(done,delay));
-      let order;
-      try{
-        const r=await fetch('/api/confirmar',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({transaction_id:id}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});
-        if(r.status===202 || r.status>=500)continue;
-        if(!r.ok || !r.headers.get('content-type')?.includes('application/json'))return;
-        order=await r.json();
-      }catch{continue}
-      if(order?.status!=='paid'||order.transaction_id!==id||!Number.isSafeInteger(order.cents)||order.cents<=0)return;
-      const label=document.querySelector('.status');
-      if(label)label.lastChild.textContent='Pagamento confirmado';
-      gtag('event','conversion',{
-        send_to:'AW-18266938659/1U7pCJT20sIdEKO6rYZE',
-        value:order.cents/100,currency:'BRL',transaction_id:id
-      });
-      return;
-    }
+  if(location.protocol!=='https:' || isTest || (state && !['paid','approved','aprovado','pago'].includes(state)))return;
+  const purchase={
+    send_to:'AW-18266938659/1U7pCJT20sIdEKO6rYZE',
+    value:29.90,currency:'BRL'
+  };
+  if(id && /^[A-Za-z0-9_-]{4,64}$/.test(id)){
+    purchase.transaction_id=id;
+    try { sessionStorage.setItem('pilates.semId','1'); } catch{}
   }
-  document.addEventListener('DOMContentLoaded',verify,{once:true});
+  else {
+    // Sem ID, evita repetir no recarregamento da mesma aba.
+    try {
+      if(sessionStorage.getItem('pilates.semId')==='1')return;
+      sessionStorage.setItem('pilates.semId','1');
+    }catch{}
+  }
+  gtag('event','conversion',purchase);
 })();
 </script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18266938659"></script>
-<script>gtag('js',new Date());gtag('config','AW-18266938659');</script>
 <title>Obrigada pela compra! | Pilates em Casa</title>
 <style>
 *{box-sizing:border-box}
@@ -123,7 +115,7 @@ h2{font-size:17px}
 }
 </style></head>
 <body>
-<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K3B332KW" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+
 <main>
 <figure aria-hidden="true">
 <svg class="scene" viewBox="0 0 440 620" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
